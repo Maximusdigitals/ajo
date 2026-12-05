@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* Ajo. Clean and calm. One green accent, lots of white space,
+   big readable type. Phone first. */
+
+:root {
+  --round-green: #0e6b4f;
+  --round-green-deep: #0a4d39;
+  --round-green-soft: #e6f2ec;
+  --round-ink: #14201b;
+  --round-muted: #5c6b64;
+  --round-line: #e3e8e5;
+  --round-paper: #f7f8f6;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #ffffff;
+  color: var(--round-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter",
+    "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
