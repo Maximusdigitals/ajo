@@ -1,7 +1,7 @@
 // Local storage for circles. Phase 1 keeps everything on the device.
 // Nothing leaves the phone. A real shared circle with a server is a
 // later phase.
-import { Circle, demoCircle } from "./circle";
+import { Circle, demoCircle, normalizeCircle } from "./circle";
 
 const KEY = "ajo-circles-v1";
 const DEMO_SEEN_KEY = "ajo-demo-seen-v1";
@@ -12,7 +12,7 @@ export function loadCircles(): Circle[] {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Circle[];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(normalizeCircle) : [];
   } catch {
     return [];
   }

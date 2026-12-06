@@ -1,4 +1,4 @@
-# Ajo. Spec, phase 1
+# Ajo. Spec, phase 1, 2a and 2b
 
 ## Product
 
@@ -27,7 +27,9 @@ the build answers:
 - Does it work end to end? Yes. Create, view, pay in, pay out, invite,
   all in the app, on the phone.
 - Does it use Solana for real? Phase 1: demo wallet only, clearly
-  labelled. Phase 2: real wallet connect and onchain records.
+  labelled. Phase 2b: real wallet connect (Phantom/Solflare) on
+  devnet, plus devnet memo contribution records with Explorer links.
+  Money stays demo; real money escrow is a later phase.
 
 ## Phase 1 scope
 

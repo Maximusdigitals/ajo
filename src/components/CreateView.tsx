@@ -1,49 +1,33 @@
-// Create a circle. Name, people, amount, currency, start date.
-// Shows the pot and what each person takes on their turn, in plain
-// words, before anything is saved.
+// Create a circle. Templates first, then the coin you save in
+// (SOL or USDC, both priced live by CoinGecko), people, amount,
+// currency, start date. Shows the pot in that coin plus local
+// currency and USD, in plain words, before anything is saved.
 "use client";
 
 import { useMemo, useState } from "react";
+import { motion } from "motion/react";
 import {
   MAX_MEMBERS,
   MIN_MEMBERS,
   newId,
+  TEMPLATES,
   validateCircle,
   type Circle,
+  type SaveCoin,
+  type CircleTemplate,
 } from "../lib/circle";
 import { CURRENCIES, currencyInfo, type PriceState } from "../lib/prices";
-import { inCurrency, money } from "../lib/format";
-
-const input: React.CSSProperties = {
-  width: "100%",
-  minHeight: 48,
-  borderRadius: 12,
-  border: "1px solid #d5dbd7",
-  padding: "10px 14px",
-  fontSize: 16,
-  background: "#fff",
-  color: "#14201b",
-};
-
-const label: React.CSSProperties = {
-  display: "block",
-  fontSize: 14,
-  fontWeight: 700,
-  marginBottom: 6,
-};
-
-const primaryBtn: React.CSSProperties = {
-  display: "block",
-  width: "100%",
-  minHeight: 52,
-  borderRadius: 999,
-  border: "none",
-  background: "#0e6b4f",
-  color: "#fff",
-  fontWeight: 700,
-  fontSize: 17,
-  cursor: "pointer",
-};
+import { coinAmount, inCurrency, money } from "../lib/format";
+import {
+  card,
+  demoLine,
+  GREEN,
+  GREEN_SOFT,
+  inputStyle,
+  label,
+  MUTED,
+  primaryBtn,
+} from "./ui";
 
 const chipBtn: React.CSSProperties = {
   minHeight: 44,
@@ -57,41 +41,77 @@ const chipBtn: React.CSSProperties = {
   padding: "8px 14px",
 };
 
-const PRESETS = [5, 10, 25, 50, 100];
+const SOL_PRESETS = [0.1, 0.25, 0.5, 1, 2];
+const USDC_PRESETS = [5, 10, 25, 50, 100];
 
 export default function CreateView({
   prices,
+  initialTemplate,
   onBack,
   onSave,
 }: {
   prices: PriceState;
+  initialTemplate?: string;
   onBack: () => void;
   onSave: (circle: Circle) => void;
 }) {
-  const [name, setName] = useState("");
-  const [names, setNames] = useState<string[]>(["", "", "", ""]);
-  const [amount, setAmount] = useState(25);
-  const [currency, setCurrency] = useState("USD");
+  const startTemplate: CircleTemplate | undefined = initialTemplate
+    ? TEMPLATES.find((t) => t.id === initialTemplate)
+    : undefined;
+  const [name, setName] = useState(startTemplate?.name ?? "");
+  const [names, setNames] = useState<string[]>(() =>
+    Array.from({ length: startTemplate?.memberCount ?? 4 }, () => "")
+  );
+  const [saveCoin, setSaveCoin] = useState<SaveCoin>(
+    startTemplate?.saveCoin ?? "USDC"
+  );
+  const [amountCoin, setAmountCoin] = useState<number>(
+    startTemplate?.amountCoin ?? 25
+  );
+  const [currency, setCurrency] = useState(startTemplate?.currency ?? "USD");
   const [startDate, setStartDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
   const [errors, setErrors] = useState<string[]>([]);
+  const [activeTemplate, setActiveTemplate] = useState<string | null>(
+    startTemplate?.id ?? null
+  );
 
   const members = useMemo(
     () => names.map((n) => n.trim()).filter(Boolean),
     [names]
   );
-  const potUsd = amount * Math.max(members.length, 1);
+  const coinPrice = saveCoin === "SOL" ? prices.solUsd : prices.usdcUsd;
+  const amountUsd = coinPrice ? amountCoin * coinPrice : amountCoin;
+  const potCoin = amountCoin * Math.max(members.length, 1);
+  const potUsd = amountUsd * Math.max(members.length, 1);
   const potLocal = inCurrency(potUsd, currency, prices.perUsd);
   const potSol = prices.solUsd ? potUsd / prices.solUsd : null;
-  const amountLocal = inCurrency(amount, currency, prices.perUsd);
+  const amountLocal = inCurrency(amountUsd, currency, prices.perUsd);
+  const presets = saveCoin === "SOL" ? SOL_PRESETS : USDC_PRESETS;
+
+  const applyTemplate = (t: CircleTemplate) => {
+    setActiveTemplate(t.id);
+    setName(t.name);
+    setSaveCoin(t.saveCoin);
+    setAmountCoin(t.amountCoin);
+    setCurrency(t.currency);
+    setNames(Array.from({ length: t.memberCount }, () => ""));
+    setErrors([]);
+  };
+
+  const pickCoin = (coin: SaveCoin) => {
+    setSaveCoin(coin);
+    setAmountCoin(coin === "SOL" ? 0.5 : 25);
+    setActiveTemplate(null);
+  };
 
   const setNameAt = (i: number, v: string) => {
     setNames((prev) => prev.map((n, j) => (j === i ? v : n)));
   };
 
   const save = () => {
-    const problems = validateCircle({ name, amountUsd: amount, members });
+    const problems = validateCircle({ name, amountUsd, members });
     if (problems.length > 0) {
       setErrors(problems);
       return;
@@ -99,7 +119,7 @@ export default function CreateView({
     onSave({
       id: newId(),
       name: name.trim(),
-      amountUsd: amount,
+      amountUsd,
       currency,
       schedule: "weekly",
       startDate,
@@ -108,6 +128,10 @@ export default function CreateView({
       paidThisRound: [],
       currentRound: 1,
       demo: true,
+      saveCoin,
+      amountCoin,
+      history: [],
+      onchain: [],
     });
   };
 
@@ -116,11 +140,12 @@ export default function CreateView({
       <button
         data-testid="create-back"
         onClick={onBack}
+        className="press"
         style={{
           minHeight: 44,
           border: "none",
           background: "none",
-          color: "#0e6b4f",
+          color: GREEN,
           fontWeight: 700,
           fontSize: 15,
           cursor: "pointer",
@@ -129,12 +154,15 @@ export default function CreateView({
       >
         Back
       </button>
-      <h1 style={{ fontSize: 28, lineHeight: 1.2, margin: "4px 0 8px" }}>
+      <motion.h1
+        className="fade-up"
+        style={{ fontSize: 32, lineHeight: 1.15, letterSpacing: "-0.02em", margin: "4px 0 8px" }}
+      >
         Create a circle
-      </h1>
-      <p style={{ fontSize: 15, lineHeight: 1.55, color: "#5c6b64", margin: "0 0 24px" }}>
-        Pick your people, your amount, and your day. Everyone puts in the
-        same amount each week.
+      </motion.h1>
+      <p style={{ fontSize: 16, lineHeight: 1.55, color: MUTED, margin: "0 0 24px" }}>
+        Pick a starter, or start from scratch. Everyone puts in the same
+        amount each week.
       </p>
 
       {errors.length > 0 && (
@@ -157,6 +185,46 @@ export default function CreateView({
         </div>
       )}
 
+      {/* Templates */}
+      <section aria-label="Start from a template" style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 800, margin: "0 0 12px" }}>
+          Start from a template
+        </h2>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 10,
+          }}
+        >
+          {TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              data-testid={`template-${t.id}`}
+              onClick={() => applyTemplate(t)}
+              aria-pressed={activeTemplate === t.id}
+              className="press"
+              style={{
+                ...card,
+                padding: 16,
+                textAlign: "left",
+                cursor: "pointer",
+                borderColor: activeTemplate === t.id ? GREEN : "#e3e8e5",
+                background: activeTemplate === t.id ? GREEN_SOFT : "#fff",
+              }}
+            >
+              <div style={{ fontSize: 16, fontWeight: 800 }}>{t.label}</div>
+              <div style={{ fontSize: 13, color: MUTED, marginTop: 4, lineHeight: 1.45 }}>
+                {t.blurb}
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: GREEN, marginTop: 8 }}>
+                {coinAmount(t.amountCoin, t.saveCoin)} each · {t.memberCount} people
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div style={{ marginBottom: 20 }}>
         <label htmlFor="circle-name" style={label}>
           Name your circle
@@ -167,8 +235,54 @@ export default function CreateView({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Our trip fund"
-          style={input}
+          style={inputStyle}
         />
+      </div>
+
+      {/* Save in SOL or USDC */}
+      <div style={{ marginBottom: 20 }}>
+        <span style={label}>What coin does your circle save in?</span>
+        <div
+          role="group"
+          aria-label="Saving coin"
+          style={{
+            display: "flex",
+            gap: 8,
+            background: "#f7f8f6",
+            borderRadius: 999,
+            padding: 4,
+          }}
+        >
+          {(["SOL", "USDC"] as SaveCoin[]).map((coin) => (
+            <button
+              key={coin}
+              data-testid={`coin-${coin.toLowerCase()}`}
+              onClick={() => pickCoin(coin)}
+              aria-pressed={saveCoin === coin}
+              className="press"
+              style={{
+                flex: 1,
+                minHeight: 44,
+                borderRadius: 999,
+                border: "none",
+                background: saveCoin === coin ? GREEN : "transparent",
+                color: saveCoin === coin ? "#fff" : "#14201b",
+                fontWeight: 700,
+                fontSize: 15,
+                cursor: "pointer",
+              }}
+            >
+              {coin}
+            </button>
+          ))}
+        </div>
+        <p style={{ fontSize: 13, color: MUTED, margin: "8px 0 0", lineHeight: 1.5 }}>
+          {prices.source === "demo"
+            ? `Demo ${saveCoin} price right now, sample prices, not live. ${saveCoin === "SOL" ? "The pot moves with the SOL price." : "USDC stays near $1, so the pot stays steady."}`
+            : saveCoin === "SOL"
+              ? `SOL is priced live by CoinGecko${prices.solUsd ? ` at ${money(prices.solUsd, "USD")}` : ""}. The pot moves with the SOL price.`
+              : `USDC is priced live by CoinGecko${prices.usdcUsd ? ` at ${money(prices.usdcUsd, "USD")}` : ""}. USDC stays near $1, so the pot stays steady.`}
+        </p>
       </div>
 
       <div style={{ marginBottom: 20 }}>
@@ -180,7 +294,7 @@ export default function CreateView({
             value={n}
             onChange={(e) => setNameAt(i, e.target.value)}
             placeholder={`Person ${i + 1}`}
-            style={{ ...input, marginBottom: 8 }}
+            style={{ ...inputStyle, marginBottom: 8 }}
           />
         ))}
         <div style={{ display: "flex", gap: 8 }}>
@@ -188,6 +302,7 @@ export default function CreateView({
             <button
               data-testid="add-member"
               onClick={() => setNames((p) => [...p, ""])}
+              className="press"
               style={chipBtn}
             >
               Add a person
@@ -197,13 +312,14 @@ export default function CreateView({
             <button
               data-testid="remove-member"
               onClick={() => setNames((p) => p.slice(0, -1))}
+              className="press"
               style={chipBtn}
             >
               Remove last
             </button>
           )}
         </div>
-        <p style={{ fontSize: 13, color: "#5c6b64", margin: "8px 0 0" }}>
+        <p style={{ fontSize: 13, color: MUTED, margin: "8px 0 0" }}>
           The order you list people in is the order they take the pot.
           The first person listed takes the pot first.
         </p>
@@ -211,23 +327,24 @@ export default function CreateView({
 
       <div style={{ marginBottom: 20 }}>
         <label htmlFor="amount" style={label}>
-          How much does each person put in each week?
+          How much {saveCoin} does each person put in each week?
         </label>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-          {PRESETS.map((p) => (
+          {presets.map((p) => (
             <button
               key={p}
               data-testid={`amount-${p}`}
-              onClick={() => setAmount(p)}
-              aria-pressed={amount === p}
+              onClick={() => setAmountCoin(p)}
+              aria-pressed={amountCoin === p}
+              className="press"
               style={{
                 ...chipBtn,
-                background: amount === p ? "#0e6b4f" : "#fff",
-                color: amount === p ? "#fff" : "#14201b",
-                borderColor: amount === p ? "#0e6b4f" : "#d5dbd7",
+                background: amountCoin === p ? GREEN : "#fff",
+                color: amountCoin === p ? "#fff" : "#14201b",
+                borderColor: amountCoin === p ? GREEN : "#d5dbd7",
               }}
             >
-              ${p}
+              {saveCoin === "SOL" ? `${p} SOL` : `$${p}`}
             </button>
           ))}
         </div>
@@ -235,10 +352,11 @@ export default function CreateView({
           id="amount"
           data-testid="amount-input"
           type="number"
-          min={1}
-          value={amount}
-          onChange={(e) => setAmount(Number(e.target.value))}
-          style={input}
+          min={0.01}
+          step={saveCoin === "SOL" ? 0.05 : 1}
+          value={amountCoin}
+          onChange={(e) => setAmountCoin(Number(e.target.value))}
+          style={inputStyle}
         />
       </div>
 
@@ -251,7 +369,7 @@ export default function CreateView({
           data-testid="currency-select"
           value={currency}
           onChange={(e) => setCurrency(e.target.value)}
-          style={input}
+          style={inputStyle}
         >
           {CURRENCIES.map((c) => (
             <option key={c.code} value={c.code}>
@@ -271,9 +389,9 @@ export default function CreateView({
           type="date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          style={input}
+          style={inputStyle}
         />
-        <p style={{ fontSize: 13, color: "#5c6b64", margin: "8px 0 0" }}>
+        <p style={{ fontSize: 13, color: MUTED, margin: "8px 0 0" }}>
           Rounds run weekly, on the same day each week.
         </p>
       </div>
@@ -281,41 +399,44 @@ export default function CreateView({
       <div
         data-testid="pot-preview"
         style={{
-          background: "#e6f2ec",
-          borderRadius: 16,
-          padding: "18px 16px",
+          background: GREEN_SOFT,
+          borderRadius: 24,
+          padding: "20px 18px",
           marginBottom: 20,
         }}
       >
         <div style={{ fontSize: 14, fontWeight: 700, color: "#0a4d39" }}>
           The pot each week
         </div>
-        <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>
+        <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>
+          {coinAmount(potCoin, saveCoin)}
+        </div>
+        <div style={{ fontSize: 15, marginTop: 4 }}>
           {money(potLocal, currency)} · {money(potUsd, "USD")}
-          {potSol !== null ? (
-            <span style={{ fontSize: 15, fontWeight: 600, color: "#0a4d39" }}>
+          {potSol !== null && saveCoin !== "SOL" ? (
+            <span style={{ fontSize: 14, color: "#0a4d39" }}>
               {" "}
               · about {potSol.toFixed(2)} SOL
             </span>
           ) : null}
         </div>
         <div style={{ fontSize: 14, lineHeight: 1.55, marginTop: 6 }}>
-          That is {money(amountLocal, currency)} from each of{" "}
-          {Math.max(members.length, 1)}{" "}
+          That is {coinAmount(amountCoin, saveCoin)} ({money(amountLocal, currency)})
+          from each of {Math.max(members.length, 1)}{" "}
           {members.length === 1 ? "person" : "people"}. On your turn, you take
-          the whole {money(potLocal, currency)}.
+          the whole {coinAmount(potCoin, saveCoin)}.
         </div>
         <div style={{ fontSize: 13, color: "#0a4d39", marginTop: 8 }}>
-          {currencyInfo(currency).label} amounts use live CoinGecko prices.
+          {prices.source === "demo"
+            ? `Demo prices right now. Sample prices, not live. SOL ${prices.solUsd ? money(prices.solUsd, "USD") : "…"} · USDC ${prices.usdcUsd ? money(prices.usdcUsd, "USD") : "…"}.`
+            : `${currencyInfo(currency).label} amounts use live CoinGecko prices. SOL ${prices.solUsd ? money(prices.solUsd, "USD") : "…"} · USDC ${prices.usdcUsd ? money(prices.usdcUsd, "USD") : "…"} · CoinGecko`}
         </div>
       </div>
 
-      <button data-testid="save-circle" onClick={save} style={primaryBtn}>
+      <button data-testid="save-circle" onClick={save} className="press" style={primaryBtn}>
         Start this circle
       </button>
-      <p style={{ fontSize: 13, color: "#5c6b64", textAlign: "center", margin: "12px 0 0" }}>
-        Demo. No real money moves.
-      </p>
+      <p style={demoLine}>Demo. No real money moves.</p>
     </div>
   );
 }

@@ -3,10 +3,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fetchPrices, type PriceState } from "./prices";
+import {
+  fetchPrices,
+  fetchSparkline,
+  type PriceState,
+  type SparklineState,
+} from "./prices";
 
 const DEMO: PriceState = {
   solUsd: null,
+  usdcUsd: null,
   perUsd: { USD: 1 },
   source: "demo",
   fetchedAt: null,
@@ -37,5 +43,30 @@ export function usePrices(): PriceState {
     };
   }, []);
 
+  return state;
+}
+
+const SPARK_DEMO: SparklineState = {
+  points: [],
+  source: "demo",
+  fetchedAt: null,
+};
+
+/** 7-day SOL chart, fetched once and refreshed every 5 minutes. */
+export function useSparkline(): SparklineState {
+  const [state, setState] = useState<SparklineState>(SPARK_DEMO);
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      const next = await fetchSparkline();
+      if (alive) setState(next);
+    };
+    tick();
+    const timer = setInterval(tick, 300000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
   return state;
 }
