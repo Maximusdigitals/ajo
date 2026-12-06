@@ -111,6 +111,40 @@ Every amount in the app passes through CoinGecko.
   No real money moves." Real money escrow is a later phase, not
   built here. Circles are stored on the device (localStorage).
 
+## How money stays safe
+
+Today Ajo runs on trust, like the real circles it copies. About 850
+million people already save this way worldwide: Tanda in Mexico,
+Stokvel in South Africa, Chit fund in India, Hui in China, Arisan in
+Indonesia, Susu and Ajo in West Africa and the Caribbean. The circle
+is friends, family, coworkers. If the first person runs with the
+pot, they lose their people and their name. Nobody lets them into a
+circle again. That is the real system.
+
+Trust works for people who know each other. It does not work for
+strangers. That is the one thing stopping this from going bigger.
+
+The next phase is escrow. The pot never sits with any person.
+Each week's money goes into escrow. It releases the pot to the
+right person on the right week, automatically. Nobody holds the
+money, so nobody can run with it. Two guards back it up. Each
+member locks a deposit up front, lost if they vanish after taking
+the pot. A small insurance pot from a tiny fee covers the circle
+if one person disappears.
+
+The escrow is designed here, not built yet. The demo proves the
+groundwork. The whole circle works end to end, and every payment
+leaves a public receipt onchain. That record keeping is real and
+proven, and the escrow will rely on it.
+
+How one escrow week runs:
+
+1. Everyone pays in.
+2. The money sits in escrow.
+3. The week ends.
+4. Escrow releases the pot to this week's person.
+5. The receipt is written onchain.
+
 ## Setup
 
 ```bash
